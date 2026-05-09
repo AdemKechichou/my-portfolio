@@ -1,27 +1,123 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import emailjs from "@emailjs/browser";
 
 const SECTIONS = ["About", "Skills", "Project", "Contact"];
 
 const FEATURES = [
-  { icon: "💳", title: "Finance & Payments", desc: "Full expense tracking, student fee management, salary disbursement, and financial dashboards with real-time data." },
-  { icon: "👤", title: "Multi-Role Access", desc: "Separate dashboards for Admin, Secretary, Teacher, and Student — each with scoped permissions and tailored workflows." },
-  { icon: "📖", title: "Course Management", desc: "Academic levels, subjects, groups, and branch management all in one structured system." },
-  { icon: "📅", title: "Timetable Builder", desc: "Weekly schedule management with session assignment, conflict detection, and student-facing view." },
-  { icon: "📋", title: "Registration Portal", desc: "Public portal for students to submit registration requests and choose subjects without login." },
-  { icon: "📊", title: "Daily Reports", desc: "Secretary-authored reports visible to admins only, with branch filters and timestamped logs." },
+  { icon: "💳", title: "Finance & Payments",   desc: "Full expense tracking, student fee management, salary disbursement, and financial dashboards with real-time data." },
+  { icon: "👤", title: "Multi-Role Access",     desc: "Separate dashboards for Admin, Secretary, Teacher, and Student — each with scoped permissions and tailored workflows." },
+  { icon: "📖", title: "Course Management",     desc: "Academic levels, subjects, groups, and branch management all in one structured system." },
+  { icon: "📅", title: "Timetable Builder",     desc: "Weekly schedule management with session assignment, conflict detection, and student-facing view." },
+  { icon: "📋", title: "Registration Portal",   desc: "Public portal for students to submit registration requests and choose subjects without login." },
+  { icon: "📊", title: "Daily Reports",         desc: "Secretary-authored reports visible to admins only, with branch filters and timestamped logs." },
 ];
+
+type ContactFormState = {
+  name: string;
+  email: string;
+  message: string;
+};
+
+function ContactForm() {
+  const [form, setForm] = useState<ContactFormState>({
+    name: "",
+    email: "",
+    message: "",
+  });
+  const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
+
+  const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = event.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    setStatus("sending");
+
+    void emailjs
+      .send(
+        process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID || "",
+        process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID || "",
+        {
+          from_name: form.name,
+          from_email: form.email,
+          message: form.message,
+        },
+        process.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY || ""
+      )
+      .then(() => {
+        setStatus("success");
+        setForm({ name: "", email: "", message: "" });
+      })
+      .catch((error: unknown) => {
+        console.error(error);
+        setStatus("error");
+      });
+  };
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <label className="flabel" htmlFor="name">Name</label>
+      <input
+        id="name"
+        className="finput"
+        type="text"
+        name="name"
+        value={form.name}
+        onChange={handleChange}
+        placeholder="Your name"
+        required
+      />
+
+      <label className="flabel" htmlFor="email">Email</label>
+      <input
+        id="email"
+        className="finput"
+        type="email"
+        name="email"
+        value={form.email}
+        onChange={handleChange}
+        placeholder="you@example.com"
+        required
+      />
+
+      <label className="flabel" htmlFor="message">Message</label>
+      <textarea
+        id="message"
+        className="finput"
+        name="message"
+        value={form.message}
+        onChange={handleChange}
+        placeholder="Tell me about your project or opportunity"
+        required
+      />
+
+      <button className="btn-p" type="submit" style={{ width: "100%", justifyContent: "center" }}>
+        {status === "sending" ? "Sending…" : "Send Message"}
+      </button>
+
+      {status === "success" && <p style={{ marginTop: 14, fontSize: ".85rem", color: "#16a34a", fontWeight: 600, textAlign: "center" }}>✓ Sent! I'll get back to you soon.</p>}
+      {status === "error" && <p style={{ marginTop: 14, fontSize: ".85rem", color: "#dc2626", fontWeight: 600, textAlign: "center" }}>Something went wrong. Try emailing me directly.</p>}
+    </form>
+  );
+}
 
 export default function Portfolio() {
   const [activeSection, setActiveSection] = useState("About");
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen]           = useState(false);
+  const [scrolled, setScrolled]           = useState(false);
 
   useEffect(() => {
     const onScroll = () => {
       setScrolled(window.scrollY > 20);
-      const hits = SECTIONS.map(s => document.getElementById(s.toLowerCase())).filter(Boolean);
-      const current = hits.filter((el): el is HTMLElement => el !== null && el.getBoundingClientRect().top <= 100).pop();
+      const hits = SECTIONS.map((section) => document.getElementById(section.toLowerCase())).filter(
+        (el): el is HTMLElement => el !== null
+      );
+      const current = hits.filter((el) => el.getBoundingClientRect().top <= 100).pop();
       if (current) setActiveSection(current.id.charAt(0).toUpperCase() + current.id.slice(1));
     };
     window.addEventListener("scroll", onScroll);
@@ -36,140 +132,131 @@ export default function Portfolio() {
   return (
     <div style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", background: "#fff", color: "#0f172a", minHeight: "100vh" }}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap');
-        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-        html{scroll-behavior:smooth}
-        ::-webkit-scrollbar{width:5px}
-        ::-webkit-scrollbar-thumb{background:#7c3aed;border-radius:10px}
-        ::-webkit-scrollbar-track{background:#f5f3ff}
+        html { scroll-behavior: smooth; }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-thumb { background: #7c3aed; border-radius: 10px; }
+        ::-webkit-scrollbar-track { background: #f5f3ff; }
 
-        .navbar{position:fixed;top:0;left:0;right:0;z-index:999;transition:all .3s}
-        .navbar.scrolled{background:rgba(255,255,255,.95);backdrop-filter:blur(14px);box-shadow:0 1px 0 #ede9fe}
-        .nav-inner{max-width:1100px;margin:0 auto;padding:18px 24px;display:flex;justify-content:space-between;align-items:center}
-        .logo{font-weight:800;font-size:1.1rem;color:#1e1b4b;letter-spacing:-.02em;cursor:pointer}
-        .logo span{color:#7c3aed}
-        .nav-links{display:flex;gap:4px;list-style:none}
-        .nav-links button{padding:7px 15px;border-radius:8px;font-size:.87rem;font-weight:500;color:#475569;cursor:pointer;transition:all .2s;background:none;border:none;font-family:inherit}
-        .nav-links button:hover{color:#7c3aed;background:#f5f3ff}
-        .nav-links button.active{color:#7c3aed;background:#f5f3ff;font-weight:600}
-        .ham{display:none;background:none;border:none;cursor:pointer;padding:4px}
-        @media(max-width:768px){.nav-links{display:none}.ham{display:block}}
-        .mob{display:none;position:fixed;top:61px;left:0;right:0;z-index:998;background:#fff;border-bottom:1px solid #ede9fe;padding:12px 24px 18px;box-shadow:0 8px 32px rgba(124,58,237,.07)}
-        .mob.open{display:block}
-        .mob button{display:block;width:100%;text-align:left;padding:12px 4px;border-bottom:1px solid #f5f3ff;font-size:.97rem;font-weight:500;color:#334155;background:none;border-left:none;border-right:none;border-top:none;font-family:inherit;cursor:pointer}
-        .mob button:last-child{border-bottom:none}
+        .navbar { position: fixed; top: 0; left: 0; right: 0; z-index: 999; transition: all .3s; }
+        .navbar.scrolled { background: rgba(255,255,255,.95); backdrop-filter: blur(14px); box-shadow: 0 1px 0 #ede9fe; }
+        .nav-inner { max-width: 1100px; margin: 0 auto; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-weight: 800; font-size: 1.1rem; color: #1e1b4b; letter-spacing: -.02em; cursor: pointer; }
+        .logo span { color: #7c3aed; }
+        .nav-links { display: flex; gap: 4px; list-style: none; }
+        .nav-links button { padding: 7px 15px; border-radius: 8px; font-size: .87rem; font-weight: 500; color: #475569; cursor: pointer; transition: all .2s; background: none; border: none; font-family: inherit; }
+        .nav-links button:hover { color: #7c3aed; background: #f5f3ff; }
+        .nav-links button.active { color: #7c3aed; background: #f5f3ff; font-weight: 600; }
+        .ham { display: none; background: none; border: none; cursor: pointer; padding: 4px; }
+        @media(max-width: 768px) { .nav-links { display: none; } .ham { display: block; } }
+        .mob { display: none; position: fixed; top: 61px; left: 0; right: 0; z-index: 998; background: #fff; border-bottom: 1px solid #ede9fe; padding: 12px 24px 18px; box-shadow: 0 8px 32px rgba(124,58,237,.07); }
+        .mob.open { display: block; }
+        .mob button { display: block; width: 100%; text-align: left; padding: 12px 4px; border-bottom: 1px solid #f5f3ff; font-size: .97rem; font-weight: 500; color: #334155; background: none; border-left: none; border-right: none; border-top: none; font-family: inherit; cursor: pointer; }
+        .mob button:last-child { border-bottom: none; }
 
-        .wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+        .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; padding: 140px 24px 90px; max-width: 1100px; margin: 0 auto; }
+        @media(max-width: 768px) { .hero { grid-template-columns: 1fr; padding: 110px 20px 60px; gap: 36px; } .hero-vis { order: -1; } }
 
-        /* HERO */
-        .hero{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;padding:140px 24px 90px;max-width:1100px;margin:0 auto}
-        @media(max-width:768px){.hero{grid-template-columns:1fr;padding:110px 20px 60px;gap:36px}.hero-vis{order:-1}}
+        .badge { display: inline-flex; align-items: center; gap: 8px; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 100px; padding: 6px 14px; font-size: .77rem; font-weight: 600; color: #7c3aed; font-family: 'Fira Code', monospace; margin-bottom: 20px; }
+        .badge .dot { width: 7px; height: 7px; background: #22c55e; border-radius: 50%; animation: blink 1.5s ease-in-out infinite; }
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
 
-        .badge{display:inline-flex;align-items:center;gap:8px;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:100px;padding:6px 14px;font-size:.77rem;font-weight:600;color:#7c3aed;font-family:'Fira Code',monospace;margin-bottom:20px}
-        .badge .dot{width:7px;height:7px;background:#22c55e;border-radius:50%;animation:blink 1.5s ease-in-out infinite}
-        @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+        .h1 { font-size: clamp(2.4rem, 6vw, 4rem); font-weight: 800; letter-spacing: -.04em; line-height: 1.1; color: #0f172a; margin-bottom: 10px; }
+        .h1 em { font-style: normal; color: #7c3aed; }
+        .role { font-size: 1.05rem; font-weight: 600; color: #1e3a5f; margin-bottom: 16px; }
+        .desc { font-size: .97rem; color: #64748b; line-height: 1.78; max-width: 480px; margin-bottom: 32px; }
+        .btns { display: flex; gap: 12px; flex-wrap: wrap; }
 
-        .h1{font-size:clamp(2.4rem,6vw,4rem);font-weight:800;letter-spacing:-.04em;line-height:1.1;color:#0f172a;margin-bottom:10px}
-        .h1 em{font-style:normal;color:#7c3aed}
-        .role{font-size:1.05rem;font-weight:600;color:#1e3a5f;margin-bottom:16px}
-        .desc{font-size:.97rem;color:#64748b;line-height:1.78;max-width:480px;margin-bottom:32px}
-        .btns{display:flex;gap:12px;flex-wrap:wrap}
-        .btn-p{background:#7c3aed;color:#fff;border:none;border-radius:10px;padding:12px 22px;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .2s;font-family:inherit;display:flex;align-items:center;gap:8px}
-        .btn-p:hover{background:#6d28d9;transform:translateY(-1px);box-shadow:0 8px 24px rgba(124,58,237,.3)}
-        .btn-s{background:transparent;color:#1e3a5f;border:2px solid #ddd6fe;border-radius:10px;padding:11px 22px;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .2s;font-family:inherit;display:flex;align-items:center;gap:8px}
-        .btn-s:hover{border-color:#7c3aed;color:#7c3aed;transform:translateY(-1px)}
+        .btn-p { background: #7c3aed; color: #fff; border: none; border-radius: 10px; padding: 12px 22px; font-size: .9rem; font-weight: 600; cursor: pointer; transition: all .2s; font-family: inherit; display: flex; align-items: center; gap: 8px; }
+        .btn-p:hover { background: #6d28d9; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(124,58,237,.3); }
+        .btn-p:disabled { opacity: 0.7; cursor: not-allowed; transform: none; box-shadow: none; }
+        .btn-s { background: transparent; color: #1e3a5f; border: 2px solid #ddd6fe; border-radius: 10px; padding: 11px 22px; font-size: .9rem; font-weight: 600; cursor: pointer; transition: all .2s; font-family: inherit; display: flex; align-items: center; gap: 8px; }
+        .btn-s:hover { border-color: #7c3aed; color: #7c3aed; transform: translateY(-1px); }
 
-        /* HERO CARD */
-        .hcard{background:#f8f7ff;border:1px solid #e2d9ff;border-radius:20px;padding:24px;overflow:hidden}
-        .hcard-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
-        .clabel{font-family:'Fira Code',monospace;font-size:.78rem;color:#7c3aed;background:#ede9fe;padding:4px 10px;border-radius:6px}
-        .cdots{display:flex;gap:6px}
-        .cdots span{width:10px;height:10px;border-radius:50%}
-        .cblock{background:#1e1b4b;border-radius:12px;padding:18px 20px;font-family:'Fira Code',monospace;font-size:.8rem;line-height:1.72}
-        .ck{color:#a78bfa}.cf{color:#60a5fa}.cs{color:#34d399}.cc{color:#4b5563}.cv{color:#f9a8d4}.cw{color:#e2e8f0}
-        .hstats{display:flex;gap:10px;margin-top:14px}
-        .hstat{flex:1;background:#fff;border:1px solid #ddd6fe;border-radius:10px;padding:12px 8px;text-align:center}
-        .hstat-n{font-size:1.25rem;font-weight:800;color:#7c3aed;letter-spacing:-.02em}
-        .hstat-l{font-size:.7rem;color:#94a3b8;font-weight:500;margin-top:2px}
+        .hcard { background: #f8f7ff; border: 1px solid #e2d9ff; border-radius: 20px; padding: 24px; overflow: hidden; }
+        .hcard-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+        .clabel { font-family: 'Fira Code', monospace; font-size: .78rem; color: #7c3aed; background: #ede9fe; padding: 4px 10px; border-radius: 6px; }
+        .cdots { display: flex; gap: 6px; }
+        .cdots span { width: 10px; height: 10px; border-radius: 50%; }
+        .cblock { background: #1e1b4b; border-radius: 12px; padding: 18px 20px; font-family: 'Fira Code', monospace; font-size: .8rem; line-height: 1.72; }
+        .ck{color:#a78bfa} .cf{color:#60a5fa} .cs{color:#34d399} .cc{color:#4b5563} .cv{color:#f9a8d4} .cw{color:#e2e8f0}
+        .hstats { display: flex; gap: 10px; margin-top: 14px; }
+        .hstat { flex: 1; background: #fff; border: 1px solid #ddd6fe; border-radius: 10px; padding: 12px 8px; text-align: center; }
+        .hstat-n { font-size: 1.25rem; font-weight: 800; color: #7c3aed; letter-spacing: -.02em; }
+        .hstat-l { font-size: .7rem; color: #94a3b8; font-weight: 500; margin-top: 2px; }
 
-        /* SECTIONS */
-        .sec{max-width:1100px;margin:0 auto;padding:80px 24px}
-        .stag{display:inline-block;font-family:'Fira Code',monospace;font-size:.76rem;font-weight:500;color:#7c3aed;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:6px;padding:3px 11px;margin-bottom:12px}
-        .sh2{font-size:clamp(1.8rem,4vw,2.5rem);font-weight:800;letter-spacing:-.03em;color:#0f172a;margin-bottom:10px}
-        .ssub{font-size:.97rem;color:#64748b;line-height:1.72;max-width:520px;margin-bottom:44px}
-        .divider{max-width:1100px;margin:0 auto;height:1px;background:linear-gradient(90deg,transparent,#e2d9ff,transparent)}
+        .sec { max-width: 1100px; margin: 0 auto; padding: 80px 24px; }
+        .stag { display: inline-block; font-family: 'Fira Code', monospace; font-size: .76rem; font-weight: 500; color: #7c3aed; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 6px; padding: 3px 11px; margin-bottom: 12px; }
+        .sh2 { font-size: clamp(1.8rem, 4vw, 2.5rem); font-weight: 800; letter-spacing: -.03em; color: #0f172a; margin-bottom: 10px; }
+        .ssub { font-size: .97rem; color: #64748b; line-height: 1.72; max-width: 520px; margin-bottom: 44px; }
+        .divider { max-width: 1100px; margin: 0 auto; height: 1px; background: linear-gradient(90deg, transparent, #e2d9ff, transparent); }
 
-        /* ABOUT */
-        .agrid{display:grid;grid-template-columns:3fr 2fr;gap:56px;align-items:start}
-        @media(max-width:768px){.agrid{grid-template-columns:1fr}}
-        .abody{font-size:.97rem;color:#475569;line-height:1.85}
-        .abody p{margin-bottom:16px}
-        .abody strong{color:#1e3a5f;font-weight:600}
-        .icard{background:#f8f7ff;border:1px solid #e2d9ff;border-radius:16px;padding:22px}
-        .irow{display:flex;justify-content:space-between;align-items:baseline;padding:10px 0;border-bottom:1px solid #ede9fe;font-size:.87rem}
-        .irow:last-child{border-bottom:none}
-        .ilabel{color:#94a3b8;font-weight:500}
-        .ival{color:#1e3a5f;font-weight:600;text-align:right;max-width:160px}
-        .opill{display:inline-flex;align-items:center;gap:7px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:100px;padding:5px 12px;font-size:.77rem;font-weight:600;color:#16a34a;margin-bottom:16px}
-        .opill .dot{width:7px;height:7px;background:#22c55e;border-radius:50%;animation:blink 1.5s ease-in-out infinite}
+        .agrid { display: grid; grid-template-columns: 3fr 2fr; gap: 56px; align-items: start; }
+        @media(max-width: 768px) { .agrid { grid-template-columns: 1fr; } }
+        .abody { font-size: .97rem; color: #475569; line-height: 1.85; }
+        .abody p { margin-bottom: 16px; }
+        .abody strong { color: #1e3a5f; font-weight: 600; }
+        .icard { background: #f8f7ff; border: 1px solid #e2d9ff; border-radius: 16px; padding: 22px; }
+        .irow { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px solid #ede9fe; font-size: .87rem; }
+        .irow:last-child { border-bottom: none; }
+        .ilabel { color: #94a3b8; font-weight: 500; }
+        .ival { color: #1e3a5f; font-weight: 600; text-align: right; max-width: 160px; }
+        .opill { display: inline-flex; align-items: center; gap: 7px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 100px; padding: 5px 12px; font-size: .77rem; font-weight: 600; color: #16a34a; margin-bottom: 16px; }
+        .opill .dot { width: 7px; height: 7px; background: #22c55e; border-radius: 50%; animation: blink 1.5s ease-in-out infinite; }
 
-        /* SKILLS */
-        .skgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
-        .skcard{background:#f8f7ff;border:1px solid #e2d9ff;border-radius:16px;padding:22px;transition:box-shadow .2s,transform .2s}
-        .skcard:hover{box-shadow:0 8px 32px rgba(124,58,237,.1);transform:translateY(-2px)}
-        .skcat{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#7c3aed;font-family:'Fira Code',monospace;margin-bottom:16px;display:flex;align-items:center;gap:8px}
-        .skcat::after{content:'';flex:1;height:1px;background:#ddd6fe}
-        .sktags{display:flex;flex-wrap:wrap;gap:8px}
-        .sktag{background:#fff;border:1px solid #e2d9ff;border-radius:8px;padding:6px 13px;font-size:.82rem;font-weight:500;color:#334155;transition:all .2s;cursor:default}
-        .sktag:hover{border-color:#7c3aed;color:#7c3aed;background:#f5f3ff}
+        .skgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+        .skcard { background: #f8f7ff; border: 1px solid #e2d9ff; border-radius: 16px; padding: 22px; transition: box-shadow .2s, transform .2s; }
+        .skcard:hover { box-shadow: 0 8px 32px rgba(124,58,237,.1); transform: translateY(-2px); }
+        .skcat { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: #7c3aed; font-family: 'Fira Code', monospace; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+        .skcat::after { content: ''; flex: 1; height: 1px; background: #ddd6fe; }
+        .sktags { display: flex; flex-wrap: wrap; gap: 8px; }
+        .sktag { background: #fff; border: 1px solid #e2d9ff; border-radius: 8px; padding: 6px 13px; font-size: .82rem; font-weight: 500; color: #334155; transition: all .2s; cursor: default; }
+        .sktag:hover { border-color: #7c3aed; color: #7c3aed; background: #f5f3ff; }
 
-        /* PROJECT */
-        .pbox{background:#f8f7ff;border:1px solid #e2d9ff;border-radius:24px;overflow:hidden}
-        .phead{padding:32px 32px 0;display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:18px}
-        .ptitle{font-size:1.55rem;font-weight:800;letter-spacing:-.03em;color:#0f172a;margin-bottom:8px}
-        .pdesc{font-size:.93rem;color:#64748b;line-height:1.68;max-width:520px}
-        .plinks{display:flex;gap:10px;flex-shrink:0}
-        .pchip{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #e2d9ff;border-radius:8px;padding:8px 14px;font-size:.82rem;font-weight:600;color:#334155;text-decoration:none;transition:all .2s;cursor:pointer;font-family:inherit;border-left:1px solid #e2d9ff}
-        .pchip:hover{border-color:#7c3aed;color:#7c3aed}
-        .tbadges{display:flex;flex-wrap:wrap;gap:8px;padding:18px 32px}
-        .tbadge{background:#fff;border:1px solid #ddd6fe;border-radius:6px;padding:4px 11px;font-family:'Fira Code',monospace;font-size:.74rem;font-weight:500;color:#7c3aed}
-        .pdiv{height:1px;background:#e2d9ff;margin:4px 32px 0}
-        .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1px;background:#e2d9ff;border-top:1px solid #e2d9ff;margin-top:20px}
-        .fitem{background:#f8f7ff;padding:26px 30px;transition:background .2s}
-        .fitem:hover{background:#fff}
-        .ficon{font-size:1.4rem;margin-bottom:11px;display:block}
-        .fitem h4{font-size:.93rem;font-weight:700;color:#1e3a5f;margin-bottom:5px;letter-spacing:-.01em}
-        .fitem p{font-size:.83rem;color:#64748b;line-height:1.65}
+        .pbox { background: #f8f7ff; border: 1px solid #e2d9ff; border-radius: 24px; overflow: hidden; }
+        .phead { padding: 32px 32px 0; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 18px; }
+        .ptitle { font-size: 1.55rem; font-weight: 800; letter-spacing: -.03em; color: #0f172a; margin-bottom: 8px; }
+        .pdesc { font-size: .93rem; color: #64748b; line-height: 1.68; max-width: 520px; }
+        .plinks { display: flex; gap: 10px; flex-shrink: 0; }
+        .pchip { display: flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #e2d9ff; border-radius: 8px; padding: 8px 14px; font-size: .82rem; font-weight: 600; color: #334155; text-decoration: none; transition: all .2s; cursor: pointer; font-family: inherit; }
+        .pchip:hover { border-color: #7c3aed; color: #7c3aed; }
+        .tbadges { display: flex; flex-wrap: wrap; gap: 8px; padding: 18px 32px; }
+        .tbadge { background: #fff; border: 1px solid #ddd6fe; border-radius: 6px; padding: 4px 11px; font-family: 'Fira Code', monospace; font-size: .74rem; font-weight: 500; color: #7c3aed; }
+        .pdiv { height: 1px; background: #e2d9ff; margin: 4px 32px 0; }
+        .fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1px; background: #e2d9ff; border-top: 1px solid #e2d9ff; margin-top: 20px; }
+        .fitem { background: #f8f7ff; padding: 26px 30px; transition: background .2s; }
+        .fitem:hover { background: #fff; }
+        .ficon { font-size: 1.4rem; margin-bottom: 11px; display: block; }
+        .fitem h4 { font-size: .93rem; font-weight: 700; color: #1e3a5f; margin-bottom: 5px; letter-spacing: -.01em; }
+        .fitem p { font-size: .83rem; color: #64748b; line-height: 1.65; }
 
-        /* CONTACT */
-        .cgrid{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:start}
-        @media(max-width:768px){.cgrid{grid-template-columns:1fr}}
-        .clinks{display:flex;flex-direction:column;gap:12px;margin-top:26px}
-        .citem{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:12px;border:1px solid #e2d9ff;background:#f8f7ff;text-decoration:none;color:#334155;font-weight:500;font-size:.88rem;transition:all .2s}
-        .citem:hover{border-color:#7c3aed;color:#7c3aed;background:#fff;box-shadow:0 4px 16px rgba(124,58,237,.1)}
-        .cicon{font-size:1rem;width:34px;height:34px;background:#fff;border:1px solid #ddd6fe;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-        .cform{background:#f8f7ff;border:1px solid #e2d9ff;border-radius:20px;padding:30px}
-        .flabel{font-size:.81rem;font-weight:600;color:#334155;margin-bottom:5px;display:block}
-        .finput{width:100%;padding:10px 14px;background:#fff;border:1px solid #e2d9ff;border-radius:10px;font-size:.88rem;color:#0f172a;font-family:inherit;outline:none;transition:border-color .2s;margin-bottom:14px}
-        .finput:focus{border-color:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.09)}
-        textarea.finput{resize:vertical;min-height:96px}
+        .cgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+        @media(max-width: 768px) { .cgrid { grid-template-columns: 1fr; } }
+        .clinks { display: flex; flex-direction: column; gap: 12px; margin-top: 26px; }
+        .citem { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 12px; border: 1px solid #e2d9ff; background: #f8f7ff; text-decoration: none; color: #334155; font-weight: 500; font-size: .88rem; transition: all .2s; }
+        .citem:hover { border-color: #7c3aed; color: #7c3aed; background: #fff; box-shadow: 0 4px 16px rgba(124,58,237,.1); }
+        .cicon { font-size: 1rem; width: 34px; height: 34px; background: #fff; border: 1px solid #ddd6fe; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .cform { background: #f8f7ff; border: 1px solid #e2d9ff; border-radius: 20px; padding: 30px; }
+        .flabel { font-size: .81rem; font-weight: 600; color: #334155; margin-bottom: 5px; display: block; }
+        .finput { width: 100%; padding: 10px 14px; background: #fff; border: 1px solid #e2d9ff; border-radius: 10px; font-size: .88rem; color: #0f172a; font-family: inherit; outline: none; transition: border-color .2s; margin-bottom: 14px; }
+        .finput:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124,58,237,.09); }
+        textarea.finput { resize: vertical; min-height: 96px; }
 
-        footer{border-top:1px solid #f1f5f9;padding:26px 24px;text-align:center;font-size:.82rem;color:#94a3b8}
-        footer a{color:#7c3aed;text-decoration:none;font-weight:600}
+        footer { border-top: 1px solid #f1f5f9; padding: 26px 24px; text-align: center; font-size: .82rem; color: #94a3b8; }
+        footer a { color: #7c3aed; text-decoration: none; font-weight: 600; }
       `}</style>
 
-      {/* NAVBAR */}
+      {/* ── NAVBAR ── */}
       <nav className={`navbar ${scrolled ? "scrolled" : ""}`}>
         <div className="nav-inner">
           <div className="logo" onClick={() => go("about")}>adem<span>.</span>dev</div>
           <ul className="nav-links">
-            {SECTIONS.map(s => (
+            {SECTIONS.map((s) => (
               <li key={s}>
                 <button className={activeSection === s ? "active" : ""} onClick={() => go(s)}>{s}</button>
               </li>
             ))}
           </ul>
-          <button className="ham" onClick={() => setMenuOpen(o => !o)} aria-label="Menu">
+          <button className="ham" onClick={() => setMenuOpen((o) => !o)} aria-label="Menu">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#334155" strokeWidth="2.2" strokeLinecap="round">
               {menuOpen
                 ? <><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>
@@ -180,10 +267,10 @@ export default function Portfolio() {
         </div>
       </nav>
       <div className={`mob ${menuOpen ? "open" : ""}`}>
-        {SECTIONS.map(s => <button key={s} onClick={() => go(s)}>{s}</button>)}
+        {SECTIONS.map((s) => <button key={s} onClick={() => go(s)}>{s}</button>)}
       </div>
 
-      {/* HERO */}
+      {/* ── HERO ── */}
       <section id="about">
         <div className="hero">
           <div>
@@ -191,7 +278,7 @@ export default function Portfolio() {
             <h1 className="h1">Hi, I'm <em>Adem</em><br/>Kechichou</h1>
             <p className="role">Full-Stack Developer · CS Student at Mila University</p>
             <p className="desc">
-              Second-year CS student in Algeria building production-grade web applications. I work across the full stack — React/Next.js on the front, FastAPI + PostgreSQL on the back.
+              Second-year CS student in Algeria building production-grade web applications. I work across the full stack — React / Next.js on the front, FastAPI + PostgreSQL on the back.
             </p>
             <div className="btns">
               <button className="btn-p" onClick={() => go("Project")}>
@@ -213,8 +300,8 @@ export default function Portfolio() {
                 </div>
               </div>
               <div className="cblock">
-                <div><span className="ck">from</span> <span className="cf">fastapi</span> <span className="ck">import</span> <span className="cw"> FastAPI</span></div>
-                <div><span className="ck">from</span> <span className="cf">sqlalchemy</span> <span className="ck">import</span> <span className="cw"> orm</span></div>
+                <div><span className="ck">from</span> <span className="cf">fastapi</span> <span className="ck"> import</span><span className="cw"> FastAPI</span></div>
+                <div><span className="ck">from</span> <span className="cf">sqlalchemy</span> <span className="ck"> import</span><span className="cw"> orm</span></div>
                 <div>&nbsp;</div>
                 <div><span className="cc"># Multi-role school management</span></div>
                 <div><span className="cv">app</span><span className="cw"> = FastAPI(</span></div>
@@ -243,7 +330,7 @@ export default function Portfolio() {
 
       <div className="divider"/>
 
-      {/* ABOUT DETAILS */}
+      {/* ── ABOUT ── */}
       <div className="sec" style={{paddingBottom:40}}>
         <div style={{marginBottom:44}}>
           <div className="stag">// about_me</div>
@@ -279,22 +366,22 @@ export default function Portfolio() {
 
       <div className="divider"/>
 
-      {/* SKILLS */}
+      {/* ── SKILLS ── */}
       <div id="skills" className="sec">
         <div className="stag">// skills</div>
         <h2 className="sh2">Technologies</h2>
         <p className="ssub">The tools and frameworks I use to build full-stack applications end-to-end.</p>
         <div className="skgrid">
           {[
-            {cat:"Frontend", items:["React","Next.js","JavaScript","TypeScript","Tailwind CSS","HTML / CSS"]},
-            {cat:"Backend", items:["FastAPI","Python","REST APIs","JWT Auth","Pydantic"]},
-            {cat:"Database", items:["PostgreSQL","SQLAlchemy ORM","Alembic","SQL"]},
-            {cat:"Tools", items:["Git","GitHub","VS Code","Linux","Postman"]},
+            { cat:"Frontend", items:["React","Next.js","JavaScript","TypeScript","Tailwind CSS","HTML / CSS"] },
+            { cat:"Backend",  items:["FastAPI","Python","REST APIs","JWT Auth","Pydantic"] },
+            { cat:"Database", items:["PostgreSQL","SQLAlchemy ORM","Alembic","SQL"] },
+            { cat:"Tools",    items:["Git","GitHub","VS Code","Linux","Postman"] },
           ].map(({cat,items}) => (
             <div className="skcard" key={cat}>
               <div className="skcat">{cat}</div>
               <div className="sktags">
-                {items.map(s => <div className="sktag" key={s}>{s}</div>)}
+                {items.map((s) => <div className="sktag" key={s}>{s}</div>)}
               </div>
             </div>
           ))}
@@ -303,7 +390,7 @@ export default function Portfolio() {
 
       <div className="divider"/>
 
-      {/* PROJECT */}
+      {/* ── PROJECT ── */}
       <div id="project" className="sec">
         <div className="stag">// projects</div>
         <h2 className="sh2">Featured Project</h2>
@@ -322,13 +409,13 @@ export default function Portfolio() {
             </div>
           </div>
           <div className="tbadges">
-            {["Next.js","React","FastAPI","Python","PostgreSQL","SQLAlchemy","Alembic","JWT Auth","Tailwind CSS"].map(t => (
+            {["Next.js","React","FastAPI","Python","PostgreSQL","SQLAlchemy","Alembic","JWT Auth","Tailwind CSS"].map((t) => (
               <span className="tbadge" key={t}>{t}</span>
             ))}
           </div>
           <div className="pdiv"/>
           <div className="fgrid">
-            {FEATURES.map(f => (
+            {FEATURES.map((f) => (
               <div className="fitem" key={f.title}>
                 <span className="ficon">{f.icon}</span>
                 <h4>{f.title}</h4>
@@ -341,7 +428,7 @@ export default function Portfolio() {
 
       <div className="divider"/>
 
-      {/* CONTACT */}
+      {/* ── CONTACT ── */}
       <div id="contact" className="sec">
         <div className="stag">// contact</div>
         <h2 className="sh2">Get in Touch</h2>
@@ -367,18 +454,10 @@ export default function Portfolio() {
               </div>
             </div>
           </div>
+
           <div className="cform">
             <h3 style={{fontSize:"1rem",fontWeight:700,color:"#0f172a",marginBottom:20}}>Send a message</h3>
-            <label className="flabel">Name</label>
-            <input className="finput" type="text" placeholder="Your name"/>
-            <label className="flabel">Email</label>
-            <input className="finput" type="email" placeholder="your@email.com"/>
-            <label className="flabel">Message</label>
-            <textarea className="finput" placeholder="What's on your mind?"/>
-            <button className="btn-p" style={{width:"100%",justifyContent:"center"}}>
-              Send Message
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M22 2L11 13M22 2L15 22l-4-9-9-4 20-7z"/></svg>
-            </button>
+            <ContactForm />
           </div>
         </div>
       </div>
